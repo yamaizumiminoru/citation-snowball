@@ -4,7 +4,7 @@
 
 日本語の論文から、参考文献、その論文を引用した後続研究、同じ現象を別の言葉で論じた文献を探します。雪だるま式に、芋づる式に。鼻はサツマイモです。
 
-[ワニゼミで使う](https://yamaizumiminoru.github.io/wanizemi/#yukida-ruma) · [文献地図の実例](examples/ja.md) · [司書ガイド](references/ruma.md) · [配布ファイル](https://github.com/yamaizumiminoru/wanizemi#readme)
+[ワニゼミで使う](https://github.com/yamaizumiminoru/wanizemi#readme) · [文献地図の実例](examples/ja.md) · [司書ガイド](references/ruma.md) · [ルマの TXT](https://github.com/yamaizumiminoru/wanizemi/blob/main/downloads/yukida-ruma.txt?raw=1) · [ルマの ZIP](https://github.com/yamaizumiminoru/wanizemi/blob/main/downloads/yukida-ruma.zip?raw=1)
 
 [Andy-LZH/citation-snowball](https://github.com/Andy-LZH/citation-snowball) の公開フォークです。原作の著作権表示と [MIT License](LICENSE) を継承しています。機械学習論文向けの元の探索も下に残しています。
 
