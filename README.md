@@ -13,6 +13,7 @@
 ワニ先生・粘着君, Ph.D.・雪田ルマのどれか一つで使えます。「先行研究を探して」と頼むと、雪田ルマが文献の探索・書誌照合・分類を担当します。先生は研究の問いと次の比較、博士は主張と原典の対応に結果を生かします。別のプラグインの追加は不要です。
 
 - `/searchlit`、`/searchlit snowball`、`/ruma` でも同じ手順を使います。`/searchlit deepen` は入手できた本文の精読・比較に進みます。
+- 関連の深い論文や博士論文の著者を選び、大学の研究者総覧や researchmap などの業績一覧もたどります。同じ現象を別の用語で論じたもの、英語の予稿や改題された論文も確認します。著者の照合には既知の論題や研究者 ID を使い、業績一覧を手掛かりに見つけた文献には、その経路と選んだ理由を記します。
 - 同じ問いに対し、1文献につき最も具体的な分類を一つ選びます。本文未入手でも題名・著者・引用文脈などから推定し、推定の根拠を添えます。未読の論文の結論は断定しません。
 - [共通ガイド](references/ruma.md) が判断の基準です。コマンドラインは候補と引用経路を集め、司書が問いに合わせて5分類します。
 
@@ -32,7 +33,7 @@ python3 scripts/fbsearch.py ruma --input examples/ja.json --query 相対補充 -
 
 - JSON 配列の各要素には `title` が必要です。任意の `id`、`seed`、`references` などは [入力例](examples/ja.json) と [ガイド](references/ruma.md) を参照。共通 ID は照合後に付けます。同題だけで別人の論文を統合しません。
 - `map.md` は読み順の手がかり、`map.json` は未照合 ID を含む記録、`map.bib` は UTF-8 の下書きです。書誌の種類が不明なら `misc` として出力します。再実行には別の出力先を指定します。
-- 通信は既定で無効です。`--online` を付けると、明示した検索語と DOI または OpenAlex W 番号を指定先に送ります。入力ファイルは送信しません。未公開の文章や個人情報を検索語に含めないでください。
+- 通信は既定で無効です。`--online` を付けると、明示した検索語と起点の DOI または OpenAlex W 番号、指定した著者の OpenAlex A 番号を照会します。入力ファイルは送信しません。未公開の文章や個人情報を検索語に含めないでください。
 
 ```sh
 python3 scripts/ruma.py --query 連体修飾 --query 名詞修飾 --online --out ruma-titles
@@ -43,10 +44,39 @@ python3 scripts/ruma.py --seed 10.14945/00024967 --online --out ruma-edges
 | --- | --- |
 | [J-STAGE](https://www.jstage.jst.go.jp/static/files/ja/manual_api.pdf) | 記事名検索。日本語表記を優先。 [Powered by J-STAGE](https://www.jstage.jst.go.jp/browse/-char/ja) |
 | [CiNii Research](https://support.nii.ac.jp/ja/cir/r_opensearch) | 論文検索。環境変数 `CINII_APPID` 未設定なら未検索と表示 |
-| [OpenAlex](https://developers.openalex.org/) | 検索・起点の参照先と被引用を一段取得。必要に応じて `OPENALEX_API_KEY` を設定 |
+| [OpenAlex](https://developers.openalex.org/) | 検索・起点の参照先と被引用を一段取得。指定した著者の業績も取得できます。必要に応じて `OPENALEX_API_KEY` を設定 |
 | [JaLC](https://api.japanlinkcenter.org/api-docs/index.html) | OpenAlex で解決できない DOI の書誌を照合。引用関係は別に確認 |
 
-`--source jstage`、`--source cinii`、`--source openalex`、`--source jalc` で照会先を限定できます（複数可）。既定は全て。`--limit` は各照会の先頭 10 件（最大 50 件）。網羅検索ではありません。日本語の検索語は正規化後に題名で連続一致を確認します。異表記は `--query` を繰り返し、長い検索式は短く分けます。引用経路の文献は語の一致で除外しません。ゼロ件、取得失敗、未収録を分けて確認してください。
+`--source jstage`、`--source cinii`、`--source openalex`、`--source jalc` で照会先を限定できます（複数可）。既定は全て。`--limit` は各照会の先頭 10 件（最大 50 件）。網羅検索ではありません。日本語の検索語は正規化後に題名で連続一致を確認します。異表記は `--query` を繰り返し、長い検索式は短く分けます。引用経路や著者の業績一覧から得た候補には、検索語の一致を求めません。ゼロ件、取得失敗、未収録を分けて確認してください。
+
+### 著者の業績一覧から探す
+
+チャットでは、先行研究や関連文献の探索にこの手順が含まれます。特定の出典の確認だけなら、著者のほかの業績に広げません。
+
+コマンドラインでは、起点の `map.md` や [OpenAlex](https://help.openalex.org/how-to/api-recipes/) で著者の A 番号を確かめ、`--author-id` で指定します。次の例の A 番号は実際の値に置き換えてください。
+
+```sh
+python3 scripts/ruma.py --online --author-id A1234567890 --author-pages 3 --limit 20 --out ruma-works
+```
+
+著者は最大3人まで指定できます。OpenAlex の一覧は新しい順に、著者ごとに既定で1ページ、`--author-pages` で最大5ページまで調べます。件数上限に達したり、著者 ID が一致しなかったりしたときは探索記録に残ります。氏名だけで同一人物と判断せず、ORCID や所属、既知の論文を照合してください。
+
+大学の研究者総覧などは、確認した書誌に `author_ids` を付けて手元でも照合できます。以下は架空の書誌を使った `works.json` の例です。
+
+```json
+[
+  {"title":"語中の音韻変化", "seed":true, "author_ids":["https://example.org/staff/42"]},
+  {"title":"Sound Shifts Across Words", "author_ids":["https://example.org/staff/42"]}
+]
+```
+
+```sh
+python3 scripts/ruma.py --input works.json --query 音韻変化 --author-id https://example.org/staff/42 --out ruma-local
+```
+
+一覧の HTTPS URL は手元の照合キーです。プログラムはそのサイトを取得しません。同じ著者 ID から見つかった英題も候補に残ります。`author_matches` は指定した著者との一致、`cites` は文献間の参照です。内容に関係するかは別途確認します。
+
+### テスト
 
 ```sh
 python3 -m unittest discover -s tests

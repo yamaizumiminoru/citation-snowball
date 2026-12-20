@@ -7,6 +7,17 @@ what counts as major, minor and patch here.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-20
+
+### Added
+
+- Ruma 1.2.0 checks publication lists of key authors, including dissertations and alternate analyses. It looks across languages and records author provenance separately from citations and relevance.
+- The optional `--author-id` and `--author-pages` flags support matched local bibliographies and bounded OpenAlex author lookups. Local records never trigger network requests.
+
+### Migration
+
+Existing commands still work. JSON records may include author identifiers and discovery paths. A matched author alone does not establish a citation or a topical match.
+
 ## [1.6.0] - 2026-12-20
 
 ### Changed

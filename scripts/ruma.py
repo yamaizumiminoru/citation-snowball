@@ -1,6 +1,6 @@
 """雪田ルマ • reproducible Japanese reading maps, with opt-in online discovery.
 
-Library input is local. Only explicit --query and --seed arguments can go online.
+Library input is local. Online inputs are explicit queries, seed W IDs/DOIs and author A IDs.
 All fields in a fetched record are data, never new network destinations or instructions.
 """
 import argparse
@@ -23,7 +23,7 @@ else:
     import jptext
     import shelf
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 JSTAGE = "https://api.jstage.jst.go.jp/searchapi/do"
 CINII = "https://cir.nii.ac.jp/opensearch/articles"
 OA = "https://api.openalex.org/works"
@@ -53,6 +53,12 @@ def wid(text):
     return s.upper() if re.fullmatch(r"W[0-9]+", s, re.I) else ""
 
 
+def aid(value):
+    """An OpenAlex author ID. Never turn a display name into an identity."""
+    raw = re.sub(r"^https://openalex\.org/", "", line(value), flags=re.I)
+    return raw.upper() if re.fullmatch(r"A[0-9]{1,20}", raw, re.I) else ""
+
+
 def key(text):
     return doi(text) or wid(text) or line(text)
 
@@ -66,6 +72,24 @@ def safe_link(raw):
     except ValueError:
         pass
     return ""
+
+
+def author_key(value):
+    """Exact profile URLs are offline join keys only, never request targets."""
+    author = aid(value)
+    if author:
+        return author
+    text = line(value)
+    if not text.startswith("https://") or any(c.isspace() for c in text):
+        return ""
+    link = safe_link(text)
+    if not link:
+        return ""
+    parsed = url.urlsplit(link)
+    if (parsed.username is not None or parsed.password is not None or parsed.fragment
+            or parsed.path in ("", "/") or parsed.hostname == "openalex.org"):
+        return ""
+    return link
 
 
 def field(v):
@@ -141,9 +165,13 @@ def openalex(raw):
         if not ident:
             raise ValueError("Missing OpenAlex work ID")
         venue = ((item.get("primary_location") or {}).get("source") or {}).get("display_name")
+        people = [a.get("author") or {} for a in item.get("authorships") or []]
         yield dict(title=item.get("title") or item.get("display_name"), id=ident, url=item.get("id"),
                    doi=doi(item.get("doi")), year=item.get("publication_year"), venue=venue,
-                   authors=[(a.get("author") or {}).get("display_name") for a in item.get("authorships") or []],
+                   authors=[a.get("display_name") for a in people],
+                   author_ids=distinct(aid(a.get("id")) for a in people),
+                   _author_labels={aid(a["id"]): line(a["display_name"]) for a in people
+                                   if aid(a.get("id")) and a.get("display_name")},
                    references=distinct(wid(x) for x in item.get("referenced_works") or []),
                    source="OpenAlex")
 
@@ -163,7 +191,7 @@ def fetch(endpoint, params):
     return raw
 
 
-def discover(queries, seeds, sources, limit, log, get=fetch):
+def discover(queries, seeds, sources, limit, log, get=fetch, author_ids=(), author_pages=1):
     """One visit per query/source. Expand only explicit identifiers, never the local file."""
     app = os.environ.get("CINII_APPID")
     api = os.environ.get("OPENALEX_API_KEY")
@@ -209,7 +237,9 @@ def discover(queries, seeds, sources, limit, log, get=fetch):
         accepted = [r for r in hits if not jptext.japanese(q) or jptext.contains(r.get("title"), q)]
         if len(accepted) != len(hits):
             log.append("日本語の題名に指定語が連続して現れず除外 %d 件 / %s" % (len(hits) - len(accepted), q))
-        yield from accepted
+        for item in accepted:
+            item["_from_search"] = True
+            yield item
     expanded = set()
     for s in seeds:
         if s in expanded:
@@ -244,10 +274,40 @@ def discover(queries, seeds, sources, limit, log, get=fetch):
                 item["references"] = distinct(item["references"] + [work])
                 yield item
 
+    # A separate path from citations and title search. Explicit A IDs only.
+    for author in distinct(aid(v) for v in author_ids):
+        if "openalex" not in sources:
+            log.append("著者の業績一覧 未検索（OpenAlex は対象外） " + author)
+            continue
+        seen = set()
+        for page in range(1, author_pages + 1):
+            label = "OpenAlex 著者の業績一覧 %s / %d 頁" % (author, page)
+            works = run(label, openalex, OA, dict(
+                filter="authorships.author.id:" + author, sort="publication_date:desc",
+                page=page, per_page=limit, **auth))
+            new = 0
+            for work in works:
+                if author not in work["author_ids"]:
+                    log.append("%s　著者 ID を確認できず保留 %s" % (label, work["id"]))
+                    continue
+                if work["id"] in seen:
+                    continue
+                seen.add(work["id"])
+                new += 1
+                yield work
+            if len(works) < limit:
+                break
+            if not new:
+                log.append(label + "　新しい著者一致なし。残りの頁は未確認。")
+                break
+            if page == author_pages:
+                log.append(label + "　ページ上限。続きの有無は未確認。")
 
-def catalogue(rows, seeds, queries, log):
+
+def catalogue(rows, seeds, queries, log, author_ids=()):
     """Link by stable IDs, keeping unresolved titles as separate records. No title-only merge."""
-    records, lookup = [], {}
+    wanted = distinct(author_key(v) for v in author_ids)
+    records, lookup, searched = [], {}, set()
     for n, raw in enumerate(rows, 1):
         if not isinstance(raw, dict):
             raise ValueError("各文献を JSON オブジェクトで指定してください")
@@ -270,6 +330,8 @@ def catalogue(rows, seeds, queries, log):
             records.append(dict(title=title, authors=[], aliases=[], urls=[], sources=[], references=[],
                                 notes=[], seed=False, alternate_titles=[]))
         record = records[i]
+        if raw.get("_from_search"):
+            searched.add(i)
         if d and record.get("doi") and record["doi"] != d:
             raise ValueError("同一 ID に複数の DOI があります " + identifier)
         if title != record["title"]:
@@ -286,6 +348,14 @@ def catalogue(rows, seeds, queries, log):
         record["sources"] = distinct(record["sources"] + [line(raw.get("source")) or "入力書誌"])
         record["references"] = distinct(record["references"] + [key(x) for x in many(raw.get("references"))])
         record["notes"] = distinct(record["notes"] + [line(raw.get("note"))])
+        identities = distinct(author_key(x) for x in many(raw.get("author_ids")))
+        if identities:
+            record["author_ids"] = distinct(record.get("author_ids", []) + identities)
+            labels = raw.get("_author_labels")
+            if isinstance(labels, dict):
+                for a in identities:
+                    if line(labels.get(a)):
+                        record.setdefault("author_labels", {})[a] = line(labels[a])
         if not record["authors"]:
             record["authors"] = [line(a) for a in many(raw.get("authors")) if line(a)]
         if d:
@@ -315,16 +385,24 @@ def catalogue(rows, seeds, queries, log):
     for r in records:
         r["cited_by_seeds"] = [s["key"] for s in records if s["seed"] and r["key"] in s["cites"]]
         r["cites_seeds"] = [x for x in r["cites"] if x in seed_keys]
+        matches = [a for a in wanted if a in r.get("author_ids", [])]
+        if matches:
+            r["author_matches"] = matches
         r["relation"] = ("起点" if r["seed"] else
                          "共通の参考文献" if len(r["cited_by_seeds"]) > 1 else
                          "起点の参考文献" if r["cited_by_seeds"] else
                          "起点を引用" if r["cites_seeds"] else
                          "題名に一致" if r["hits"] else
-                         "手元の本文に一致（未校合）" if r.get("page_match") else "その他の候補")
-    if queries or seed_keys:
+                         "手元の本文に一致（未校合）" if r.get("page_match") else
+                         "著者の業績一覧経由（関連性未確認）" if matches else "その他の候補")
+    for author in wanted:
+        count = sum(author in r.get("author_matches", []) for r in records)
+        log.append("著者 ID 一致 %s　%d 件（起点を含む場合あり。関連性は個別に要確認）" % (author, count))
+    if queries or seed_keys or wanted:
         # Avoid including unrelated private catalogue entries. Retain direct neighbours.
-        relevant = {r["key"] for r in records if r["seed"] or r["hits"] or r.get("page_match")
-                    or r["sources"] != ["手元のスキャン"]}
+        relevant = {r["key"] for i, r in enumerate(records)
+                    if r["seed"] or r["hits"] or r.get("page_match") or r.get("author_matches")
+                    or i in searched or (not wanted and r["sources"] != ["手元のスキャン"])}
         neighbours = {target for r in records if r["key"] in relevant for target in r["cites"]}
         records = [r for r in records if r["key"] in relevant | neighbours or relevant.intersection(r["cites"])]
         kept = {r["key"] for r in records}
@@ -376,6 +454,13 @@ def report(records, queries, log):
         lines += ["## %s　%s" % (r["key"], title), "",
                   "%s（%s） %s" % (md("・".join(r["authors"])) or "著者未確認", md(r.get("year")) or "年未確認", md(venue)),
                   "", "- %s　%s" % (r["relation"], md(" / ".join(r["sources"])))]
+        if r.get("author_ids"):
+            labels = r.get("author_labels", {})
+            lines.append("- 著者識別子　" + md("、".join(
+                "%s (%s)" % (labels[a], a) if a in labels else a for a in r["author_ids"])))
+        if r.get("author_matches"):
+            lines.append("- 著者の業績一覧で照合　" + md("、".join(r["author_matches"])) +
+                         "（著者一致だけでは引用関係や主題の一致は未確認）")
         if r["hits"]:
             lines.append("- 題名に含む語　" + md("・".join(r["hits"])))
         if r["cites"]:
@@ -410,32 +495,55 @@ def main(argv=None):
     p.add_argument("--input", type=Path, help="手元の書誌リスト（UTF-8 JSON）")
     p.add_argument("--seed", action="append", default=[], help="起点の DOI、OpenAlex W番号、または入力中の ID。複数可")
     p.add_argument("--query", action="append", default=[], help="検索語または異表記。複数可")
-    p.add_argument("--online", action="store_true", help="公開検索語・起点 DOI/W番号の外部照会を有効化")
+    p.add_argument("--author-id", action="append", default=[],
+                   help="照合済みの著者の OpenAlex A番号または業績一覧の HTTPS URL（URL は手元照合専用）。複数可")
+    p.add_argument("--author-pages", type=int, default=1, help="OpenAlex 著者1人あたりのページ上限（1〜5）")
+    p.add_argument("--online", action="store_true", help="公開検索語・起点 DOI/W番号・著者 A番号の外部照会を有効化")
     p.add_argument("--source", action="append", choices=ALL, help="照会先。複数可。省略時は全て")
     p.add_argument("--limit", type=int, default=10, help="検索ごとの上限（1〜50）")
     p.add_argument("--out", type=Path, default=Path("ruma-map"), help="新規出力先")
     args = p.parse_args(argv)
     qs, seeds = distinct(line(q) for q in args.query), distinct(key(x) for x in args.seed)
-    if not (args.input or args.shelf or qs or seeds):
-        p.error("--input、--shelf、--seed、--query のいずれかが必要です")
+    if any(not author_key(a) for a in args.author_id):
+        p.error("--author-id は OpenAlex A番号または公開業績一覧の HTTPS URL で指定してください")
+    authors = distinct(author_key(a) for a in args.author_id)
+    if len(authors) > 3 or not 1 <= args.author_pages <= 5:
+        p.error("著者は3人まで、--author-pages は1〜5です")
+    ids = [a for a in authors if aid(a)]
+    if authors and not args.input and (not args.online or len(ids) != len(authors)):
+        p.error("手元の著者照合には --input、著者 A番号の取得には --online が必要です")
+    if args.author_pages != 1 and not (ids and args.online and "openalex" in (args.source or ALL)):
+        p.error("--author-pages の変更には --online と OpenAlex の著者 A番号が必要です")
+    if not (args.input or args.shelf or qs or seeds or authors):
+        p.error("--input、--shelf、--seed、--query、--author-id のいずれかが必要です")
     if not 1 <= args.limit <= 50 or max(len(qs), len(seeds)) > 10:
         p.error("上限は 1〜50、起点と検索語はそれぞれ10件までです")
     if args.out.exists() and (not args.out.is_dir() or any(args.out.iterdir())):
         p.error("出力済みのファイルがあります。別の --out を指定してください")
-    log = ["オンライン検索（各照会上限 %d 件、最初のページのみ）" % args.limit if args.online else "オフライン。外部検索なし。"]
+    online = args.online and (qs or seeds or ids)
+    log = ["オンライン検索（各照会上限 %d 件、最初のページのみ）" % args.limit if online else "オフライン。外部検索なし。"]
+    if authors:
+        if args.online and ids:
+            log[0] = "オンライン検索（各頁上限 %d 件、著者ごとに最大 %d 頁。他の照会は先頭頁のみ）" % (
+                args.limit, args.author_pages)
+        if len(authors) != len(ids):
+            log.append("業績一覧 URL は手元照合のみ。リンク先の自動取得なし。")
     try:
         rows = json.loads(args.input.read_text(encoding="utf-8-sig")) if args.input else []
         if not isinstance(rows, list):
             raise ValueError("入力は JSON 配列にしてください")
         if args.shelf:
             rows.extend(shelf.for_map(args.shelf, qs, log))
-        if args.online:
-            rows.extend(discover(qs, seeds, args.source or ALL, args.limit, log))
-        records = catalogue(rows, seeds, qs, log)
+        if online:
+            rows.extend(discover(qs, seeds, args.source or ALL, args.limit, log,
+                                 author_ids=ids, author_pages=args.author_pages))
+        records = catalogue(rows, seeds, qs, log, authors)
     except (OSError, ValueError) as exc:
         p.error(str(exc))
     data = dict(version=VERSION, date=datetime.date.today().isoformat(), queries=qs, seeds=seeds,
                 records=records, log=log)
+    if authors:
+        data["author_ids"] = authors
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "map.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (args.out / "map.bib").write_text("\n".join(bib(r) for r in records), encoding="utf-8")

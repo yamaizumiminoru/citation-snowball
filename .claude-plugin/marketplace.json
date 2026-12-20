@@ -9,7 +9,7 @@
       "name": "citation-snowball",
       "source": ".",
       "description": "Japanese and multilingual bibliography with 雪田ルマ, plus the original reading maps for ML papers.",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "homepage": "https://github.com/yamaizumiminoru/citation-snowball",
       "license": "MIT"
     }
