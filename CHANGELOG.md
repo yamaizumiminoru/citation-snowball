@@ -7,6 +7,14 @@ what counts as major, minor and patch here.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-20
+
+### Changed
+
+- Yukida Ruma 1.1.0 is the shared literature desk for Wani and Nenchaku Ph.D., including plain-language requests, existing search commands and bibliography work during verification.
+- Assign one specific category relative to the question. Mark classifications inferred from metadata or citing text, and reassess on reading the source.
+- Add a local packaging utility to synchronize and check the common guide, scripts and text editions. No new network dependency.
+
 ## [1.5.0] - 2026-12-20
 
 ### Added in the Wani seminar fork

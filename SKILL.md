@@ -1,14 +1,14 @@
 ---
 name: citation-snowball
-description: "雪田ルマ。日本語学・日本語文献・人文系の先行研究、引用・被引用、論文・書籍・紀要・博士論文を芋づる式に探索する。/ruma or /searchlit snowball. Japanese and multilingual reading maps, including records without DOIs. For ML papers, use the original comparison and citation workflow with its 50 citation gate, recency adjustment and code checks to identify baselines, foundations, follow-ups and new models. Use for DOI, title, arXiv, OpenReview or Semantic Scholar seeds, reading lists and BibTeX."
+description: "雪田ルマ。日本語学・日本語文献・人文系の先行研究、引用・被引用、論文・書籍・紀要・博士論文を芋づる式に探索する。自然な文献探索の依頼、/searchlit、/searchlit deepen、/searchlit snowball、/ruma に対応。 Japanese and multilingual reading maps, including records without DOIs. For ML papers, use the original comparison and citation workflow with its 50 citation gate, recency adjustment and code checks to identify baselines, foundations, follow-ups and new models. Use for DOI, title, arXiv, OpenReview or Semantic Scholar seeds, reading lists and BibTeX."
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
   requirements: "Python 3.8+ stdlib for CLI. Ruma works offline. Optional CINII_APPID and OPENALEX_API_KEY for online services. ML workflow needs internet, optional S2_API_KEY and GH_TOKEN."
 ---
 
 # Citation Snowball / 雪田ルマ
 
-日本語学、日本語文献、手元のスキャンの書誌追加・本棚検索、人文系の引用探索、`/ruma`、`/searchlit snowball`、司書への依頼には、まず [共通の司書ガイド](references/ruma.md) を読み、その手順を使う。手元の資料、利用可能な検索手段、必要なら `python3 scripts/fbsearch.py ruma --help` を使う。文献の価値を被引用数やソフトウェアの人気で判定しない。この経路で結果を返したらここで終了。
+日本語学、日本語文献、手元のスキャンの書誌追加・本棚検索、人文系の引用探索、ワニゼミの「先行研究を探して」などの自然な依頼、`/searchlit`、`/searchlit deepen`、`/searchlit snowball`、`/ruma`、司書への依頼には、まず [共通の司書ガイド](references/ruma.md) を読み、その手順を使う。手元の資料、利用可能な検索手段、必要なら `python3 scripts/fbsearch.py ruma --help` を使う。問いに対して一文献一分類。本文未入手なら題名・著者・引用文脈等で推定分類し、根拠と未確認点を示す。文献の価値を被引用数やソフトウェアの人気で判定しない。この経路で結果を返したらここで終了。
 
 For Japanese bibliography and humanities requests follow [Ruma](references/ruma.md), using the user's language. The ML gates below apply only to the original workflow.
 

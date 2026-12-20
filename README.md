@@ -10,9 +10,13 @@
 
 ## チャットで頼む
 
-ワニ先生か粘着君, Ph.D. に `/ruma` と書いて依頼できます。司書だけでも使えます。各配布版に共通の探索手順を同梱しています。
+ワニ先生・粘着君, Ph.D.・雪田ルマのどれか一つで使えます。「先行研究を探して」と頼むと、雪田ルマが文献の探索・書誌照合・分類を担当します。先生は研究の問いと次の比較、博士は主張と原典の対応に結果を生かします。別のプラグインの追加は不要です。
 
-> /ruma 「相対補充」を扱う文献を、別の用語で論じたものも含めて探して。起点を引用した文献と、用語が同じだけの文献を分けて。
+- `/searchlit`、`/searchlit snowball`、`/ruma` でも同じ手順を使います。`/searchlit deepen` は入手できた本文の精読・比較に進みます。
+- 同じ問いに対し、1文献につき最も具体的な分類を一つ選びます。本文未入手でも題名・著者・引用文脈などから推定し、推定の根拠を添えます。未読の論文の結論は断定しません。
+- [共通ガイド](references/ruma.md) が判断の基準です。コマンドラインは候補と引用経路を集め、司書が問いに合わせて5分類します。
+
+> 「相対補充」を扱う文献を、別の用語で論じたものも含めて探して。起点を引用した文献と、用語が同じだけの文献を分けて。
 
 書誌しか見ていないもの、文献表で引用を確認したもの、本文を読んだものを分けます。書籍、論文集の章、紀要、学位論文、被引用の少ない論文も対象です。チャットでの検索先には国語研の日本語研究・日本語教育文献データベース、NDL サーチ、大学の機関リポジトリを含めます。利用可能な検索機能により確認範囲は変わります。
 
@@ -67,6 +71,18 @@ python3 scripts/shelf.py --shelf ~/.ruma-shelf export my-books.json
 - ローカル PDF 処理には Poppler の `pdfinfo`、`pdftotext`、`pdftoppm`、画像 OCR には [Tesseract](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html) と [日本語データ](https://github.com/tesseract-ocr/tessdata_fast)（横書き `jpn`、縦書き `jpn_vert`）を別途用意します。実行ファイルを PATH に置きます。プラグインと TXT に OCR エンジンは含まれません。
 - OCR は文字を抽出できないページが対象です。`--ocr force` で全頁、`--ocr off` で文字層だけ、`--metadata-only` で書誌だけにできます。OCR には誤読があるので、引用は原画像で確認します。読み取れなかったページは明記します。
 - 本棚の `index.json` は原本を複製せず、書誌、検索用本文、抽出状態を端末に平文で保存します。ファイル名やパスは保存しません。原本と同じく非公開で管理し、リポジトリや共有先の外に置いてください。本文のない `export` も未公刊の書誌を含む場合があります。`shelf.py` は通信しません。`ruma.py` で `--online` を併用すると明示した起点と検索語は外部照会の対象になります。
+
+## 配布版を同期する
+
+保守者向け。`references/ruma.md` と探索用スクリプトを正本にし、各ガイドに同梱します。通常の利用に下の操作は不要です。ワニゼミ配布リポジトリを隣に置き、次の順で更新できます。
+
+```sh
+python3 scripts/sync_ruma.py --downloads ../wanizemi/downloads --check
+python3 scripts/sync_ruma.py --downloads ../wanizemi/downloads --out ./ruma-build
+python3 scripts/sync_ruma.py --downloads ./ruma-build --check
+```
+
+`--check` は配布用3組の TXT・ZIP の共通部分を照合します。`--out` は空の別フォルダーに同期した候補を作ります。担当別の指導内容、アイコン、マニフェストの版番号は維持します。配布前に各版の番号を更新して確認してください。自動アップロードは行いません。
 
 ## Citation Snowball for machine learning papers
 

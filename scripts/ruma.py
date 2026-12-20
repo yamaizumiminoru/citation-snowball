@@ -23,7 +23,7 @@ else:
     import jptext
     import shelf
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 JSTAGE = "https://api.jstage.jst.go.jp/searchapi/do"
 CINII = "https://cir.nii.ac.jp/opensearch/articles"
 OA = "https://api.openalex.org/works"

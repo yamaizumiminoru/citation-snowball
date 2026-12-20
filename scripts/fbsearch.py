@@ -57,7 +57,7 @@ if __package__:
 else:
     import jptext
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 REPO = "yamaizumiminoru/citation-snowball"  # where new releases are published (FBS_UPDATE_REPO=owner/name for a fork)
 S2 = "https://api.semanticscholar.org/graph/v1"
 OPENALEX = "https://api.openalex.org"
