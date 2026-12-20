@@ -1,7 +1,76 @@
-# citation-snowball
+# 雪田ルマ ☃️　ワニゼミの図書館司書
 
-[![CI](https://github.com/Andy-LZH/citation-snowball/actions/workflows/ci.yml/badge.svg)](https://github.com/Andy-LZH/citation-snowball/actions/workflows/ci.yml)
-[![release](https://img.shields.io/github/v/release/Andy-LZH/citation-snowball)](https://github.com/Andy-LZH/citation-snowball/releases)
+<img src="https://raw.githubusercontent.com/yamaizumiminoru/wanizemi/main/assets/ruma.png" alt="サツマイモの鼻の雪だるま司書、雪田ルマ" width="140" align="right">
+
+日本語の論文から、参考文献、その論文を引用した後続研究、同じ現象を別の言葉で論じた文献を探します。雪だるま式に、芋づる式に。鼻はサツマイモです。
+
+[ワニゼミで使う](https://yamaizumiminoru.github.io/wanizemi/#yukida-ruma) · [文献地図の実例](examples/ja.md) · [司書ガイド](references/ruma.md) · [配布ファイル](https://github.com/yamaizumiminoru/wanizemi#readme)
+
+[Andy-LZH/citation-snowball](https://github.com/Andy-LZH/citation-snowball) の公開フォークです。原作の著作権表示と [MIT License](LICENSE) を継承しています。機械学習論文向けの元の探索も下に残しています。
+
+## チャットで頼む
+
+ワニ先生か粘着君, Ph.D. に `/ruma` と書いて依頼できます。司書だけでも使えます。各配布版に共通の探索手順を同梱しています。
+
+> /ruma 「相対補充」を扱う文献を、別の用語で論じたものも含めて探して。起点を引用した文献と、用語が同じだけの文献を分けて。
+
+書誌しか見ていないもの、文献表で引用を確認したもの、本文を読んだものを分けます。書籍、論文集の章、紀要、学位論文、被引用の少ない論文も対象です。チャットでの検索先には国語研の日本語研究・日本語教育文献データベース、NDL サーチ、大学の機関リポジトリを含めます。利用可能な検索機能により確認範囲は変わります。
+
+## Python で再現する
+
+Python 3.8 以上の標準ライブラリで動きます。リポジトリのルートで実行します。
+
+```sh
+python3 scripts/fbsearch.py ruma --input examples/ja.json --query 相対補充 --out ruma-map
+```
+
+[入力例](examples/ja.json) は公開書誌と文献表から手で照合した小さな例です。丹羽（2012）に対する李（2023）の参照を収録し、丹羽（2010）は語が一致する候補として残しています。引用関係は [博士論文の文献表](https://nagoya.repo.nii.ac.jp/record/2005598/files/k14350_thesis.pdf#page=182) で確認できます。掲載頁の相違も記録しました。コマンドが PDF を読んで引用を抽出するわけではありません。
+
+- JSON 配列の各要素には `title` が必要です。任意の `id`、`seed`、`references` などは [入力例](examples/ja.json) と [ガイド](references/ruma.md) を参照。共通 ID は照合後に付けます。同題だけで別人の論文を統合しません。
+- `map.md` は読み順の手がかり、`map.json` は未照合 ID を含む記録、`map.bib` は UTF-8 の下書きです。書誌の種類が不明なら `misc` として出力します。再実行には別の出力先を指定します。
+- 通信は既定で無効です。`--online` を付けると、明示した検索語と DOI または OpenAlex W 番号を指定先に送ります。入力ファイルは送信しません。未公開の文章や個人情報を検索語に含めないでください。
+
+```sh
+python3 scripts/ruma.py --query 連体修飾 --query 名詞修飾 --online --out ruma-titles
+python3 scripts/ruma.py --seed 10.14945/00024967 --online --out ruma-edges
+```
+
+| 照会先 | 自動処理の範囲 |
+| --- | --- |
+| [J-STAGE](https://www.jstage.jst.go.jp/static/files/ja/manual_api.pdf) | 記事名検索。日本語表記を優先。 [Powered by J-STAGE](https://www.jstage.jst.go.jp/browse/-char/ja) |
+| [CiNii Research](https://support.nii.ac.jp/ja/cir/r_opensearch) | 論文検索。環境変数 `CINII_APPID` 未設定なら未検索と表示 |
+| [OpenAlex](https://developers.openalex.org/) | 検索・起点の参照先と被引用を一段取得。必要に応じて `OPENALEX_API_KEY` を設定 |
+| [JaLC](https://api.japanlinkcenter.org/api-docs/index.html) | OpenAlex で解決できない DOI の書誌を照合。引用関係は別に確認 |
+
+`--source jstage`、`--source cinii`、`--source openalex`、`--source jalc` で照会先を限定できます（複数可）。既定は全て。`--limit` は各照会の先頭 10 件（最大 50 件）。網羅検索ではありません。日本語の検索語は正規化後に題名で連続一致を確認します。異表記は `--query` を繰り返し、長い検索式は短く分けます。引用経路の文献は語の一致で除外しません。ゼロ件、取得失敗、未収録を分けて確認してください。
+
+```sh
+python3 -m unittest discover -s tests
+```
+
+## 自分でスキャンした本・抜刷を追加する
+
+**チャットで使うとき**は、共有できるスキャンを添えて「`/ruma 追加　この抜刷を本棚に。書誌と引用先を控えて」と頼みます。次の会話にはルマが返した書誌 JSON を渡します。本文を再確認するときは該当ページも必要です。添付ファイルはチャットサービスに渡ります。
+
+**手元の端末だけで使うとき**は、非公開のフォルダーを指定します。以下はターミナルでの例です。原本は手元で別に保管してください。
+
+```sh
+python3 scripts/shelf.py --shelf ~/.ruma-shelf add "抜刷.pdf" --title "論文の題名" --id paper1 --printed-start 78
+python3 scripts/shelf.py --shelf ~/.ruma-shelf add 01.jpg 02.jpg --title "縦書きの章（仮題）" --vertical --cites paper1
+python3 scripts/shelf.py --shelf ~/.ruma-shelf list
+python3 scripts/shelf.py --shelf ~/.ruma-shelf find 相対補充
+python3 scripts/ruma.py --shelf ~/.ruma-shelf --seed paper1 --query 相対補充 --out ruma-private
+python3 scripts/shelf.py --shelf ~/.ruma-shelf export my-books.json
+```
+
+- 1 論文・1 章ごとに PDF 1 個か、本文順の PNG・JPEG を追加します。`--author`（複数可）、`--year`、`--venue`、`--pages`、`--doi` は任意。`--id` 省略時は内容からローカル ID を作成。同じファイルの再登録を防ぎます。`--cites` は文献表で確認した参照先だけに使います。`--printed-start` は連番の推定用です。扉・欠頁・見開きがあれば原本を確認してください。
+- ローカル PDF 処理には Poppler の `pdfinfo`、`pdftotext`、`pdftoppm`、画像 OCR には [Tesseract](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html) と [日本語データ](https://github.com/tesseract-ocr/tessdata_fast)（横書き `jpn`、縦書き `jpn_vert`）を別途用意します。実行ファイルを PATH に置きます。プラグインと TXT に OCR エンジンは含まれません。
+- OCR は文字を抽出できないページが対象です。`--ocr force` で全頁、`--ocr off` で文字層だけ、`--metadata-only` で書誌だけにできます。OCR には誤読があるので、引用は原画像で確認します。読み取れなかったページは明記します。
+- 本棚の `index.json` は原本を複製せず、書誌、検索用本文、抽出状態を端末に平文で保存します。ファイル名やパスは保存しません。原本と同じく非公開で管理し、リポジトリや共有先の外に置いてください。本文のない `export` も未公刊の書誌を含む場合があります。`shelf.py` は通信しません。`ruma.py` で `--online` を併用すると明示した起点と検索語は外部照会の対象になります。
+
+## Citation Snowball for machine learning papers
+
+[![CI](https://github.com/yamaizumiminoru/citation-snowball/actions/workflows/ci.yml/badge.svg)](https://github.com/yamaizumiminoru/citation-snowball/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.8%2B%20·%20stdlib%20only-informational)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -36,19 +105,19 @@ To check your setup, ask your agent to run the skill's `doctor` command.
 **Claude Code** (recommended):
 
 ```
-/plugin marketplace add Andy-LZH/citation-snowball
+/plugin marketplace add yamaizumiminoru/citation-snowball
 /plugin install citation-snowball@citation-snowball
 ```
 
 - On Claude Code 2.1.275 or later, one line does both:
-  `/plugin install citation-snowball --marketplace Andy-LZH/citation-snowball`.
+  `/plugin install citation-snowball --marketplace yamaizumiminoru/citation-snowball`.
 - For automatic updates, open `/plugin`, go to **Marketplaces**, choose `citation-snowball`, then
   **Enable auto-update**.
 
 **Codex, GitHub Copilot, or Claude Code without the plugin:**
 
 ```sh
-git clone https://github.com/Andy-LZH/citation-snowball ~/.agents/skills/citation-snowball
+git clone https://github.com/yamaizumiminoru/citation-snowball ~/.agents/skills/citation-snowball
 ```
 
 - Codex and Copilot read `~/.agents/skills`.

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """fbsearch.py - helper CLI for the citation-snowball skill (https://github.com/Andy-LZH/citation-snowball).
 
+  ruma           Japanese bibliography and one-hop citation map (see references/ruma.md)
+
 Stages (each reads/writes JSON in a work directory):
 
   backward SEED [SEED ...]
@@ -50,8 +52,13 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 
-VERSION = "1.4.0"
-REPO = "Andy-LZH/citation-snowball"  # where new releases are published (FBS_UPDATE_REPO=owner/name for a fork)
+if __package__:
+    from . import jptext
+else:
+    import jptext
+
+VERSION = "1.5.0"
+REPO = "yamaizumiminoru/citation-snowball"  # where new releases are published (FBS_UPDATE_REPO=owner/name for a fork)
 S2 = "https://api.semanticscholar.org/graph/v1"
 OPENALEX = "https://api.openalex.org"
 UA = "citation-snowball/%s (+https://github.com/%s; python-urllib)" % (VERSION, REPO)
@@ -293,11 +300,11 @@ class Http:
 # ----------------------------------------------------------------------------- small utils
 
 def norm(text: str | None) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", (text or "").lower())).strip()
+    return jptext.norm(text)
 
 
 def alnum(text: str | None) -> str:
-    return re.sub(r"[^a-z0-9]", "", (text or "").lower())
+    return jptext.compact(text)
 
 
 def short_id(paper_id: str | None) -> str:
@@ -337,7 +344,7 @@ def slugify(title: str, words: int = 6) -> str:
 
 
 def keywords_from(text: str) -> list:
-    return [t for t in norm(text).split() if len(t) >= 4 and t not in STOPWORDS]
+    return [t for t in norm(text).split() if (len(t) >= 4 or jptext.japanese(t)) and t not in STOPWORDS]
 
 
 def months_old(paper: dict, today: dt.date) -> int | None:
@@ -541,6 +548,8 @@ def title_close(a: str | None, b: str | None) -> bool:
         return False
     if na == nb:
         return True
+    if jptext.japanese(na) or jptext.japanese(nb):
+        return alnum(na) == alnum(nb)
     ta, tb = set(na.split()), set(nb.split())
     short, long_ = sorted((na, nb), key=len)
     if len(short.split()) >= 4 and (" %s " % short) in (" %s " % long_):  # "Vector-based ..." in "VeRA: Vector-based ..."
@@ -1157,7 +1166,8 @@ def stem(word: str) -> str:
 
 
 def content_terms(text: str | None) -> set:
-    return {stem(t) for t in norm(text).split() if len(t) >= 3 and t not in BASIC_STOPWORDS}
+    words = jptext.RUN.sub(" ", norm(text)).split()
+    return jptext.bigrams(text) | {stem(t) for t in words if len(t) >= 3 and t not in BASIC_STOPWORDS}
 
 
 def topic_overlap(title: str | None, seed_terms: set) -> float:
@@ -1196,7 +1206,7 @@ def propose_core(refs: list, digest: dict | None, paper_type: str, cfg: dict, se
     info = {}
     for idx, edge in enumerate(refs):
         p = edge.get("citedPaper") or {}
-        if len(norm(p.get("title")).split()) < 2:  # no title, or a junk resolution such as "Models"
+        if not jptext.acceptable(p.get("title")):  # no title, or a junk resolution such as "Models"
             continue
         contexts = edge.get("contexts") or ctx_from_html.get(idx) or []
         used = [c for c in contexts if USE_RE.search(c)]
@@ -2281,6 +2291,8 @@ def same_title(a: str | None, b: str | None) -> bool:
     na, nb = norm(a), norm(b)
     if not na or not nb:
         return False
+    if jptext.japanese(na) or jptext.japanese(nb):
+        return alnum(na) == alnum(nb)
     if na == nb:
         return True
     return any(":" in (x or "") and norm(x.split(":", 1)[1]) == norm(y) for x, y in ((a, b), (b, a)))
@@ -2304,14 +2316,15 @@ def topic_hits(p: dict, keywords: list) -> list:
     abstracts too easily - in the abstract."""
     title = " %s " % norm(p.get("title"))
     abstract = " %s " % norm(p.get("abstract"))
-    return [k for k in keywords if (" %s " % k) in title or (" " in k and (" %s " % k) in abstract)]
+    return [k for k in keywords if k and ((" %s " % k) in title or (" " in k and (" %s " % k) in abstract)
+            or (jptext.japanese(k) and (jptext.contains(title, k) or
+                (len(alnum(k)) >= 2 and jptext.contains(abstract, k)))))]
 
 
 def phrase_hits(text: str | None, phrases: list) -> list:
     """The --focus phrases found in `text` as whole words, in the order given. Both sides are normalized, so "DiT"
     matches "DiT-XL/2" and "DiTs", and "diffusion transformer" matches "Diffusion Transformers"."""
-    hay = " %s " % norm(text)
-    return [p for p in phrases if norm(p) and re.search(" %ss? " % re.escape(norm(p)), hay)]
+    return [p for p in phrases if jptext.contains(text, p)]
 
 
 def focus_first(recs: list, n: int) -> list:
@@ -2326,8 +2339,17 @@ def dedupe_titles(recs: list, against: list = ()) -> list:
     """Semantic Scholar sometimes has two records for one paper (e.g. "Semantic-SAM: X" and the venue version "X").
     Keep the first, best-ranked record of each title, and drop records duplicating one in `against`."""
     kept = []
+    def duplicate(a, b):
+        if jptext.japanese(a.get("title")) or jptext.japanese(b.get("title")):
+            # Generic Japanese titles can recur. Do not collapse distinct records by title.
+            if a.get("paperId") and a.get("paperId") == b.get("paperId"):
+                return True
+            da, db = [(x.get("externalIds") or {}).get("DOI") for x in (a, b)]
+            return bool(da and db and da.lower() == db.lower())
+        return same_title(a.get("title"), b.get("title"))
+
     for rec in recs:
-        if any(same_title(rec.get("title"), other.get("title")) for other in list(against) + kept):
+        if any(duplicate(rec, other) for other in list(against) + kept):
             continue
         kept.append(rec)
     return kept
@@ -3748,9 +3770,17 @@ def add_selection_args(p, defaults: bool) -> None:
 
 
 def main(argv=None) -> None:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["ruma"]:
+        if __package__:
+            from . import ruma
+        else:
+            import ruma
+        return ruma.main(argv[1:])
     ap = argparse.ArgumentParser(description="Forward/backward citation search helper (citation-snowball skill).")
     ap.add_argument("--version", action="version", version=VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("ruma", help="日本語・英語の文献探索と引用の追跡 / Japanese reading map")
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--cache-dir", default=default_cache_dir(),
                         help="HTTP cache shared across runs (default: %(default)s; FBS_CACHE_DIR overrides)")

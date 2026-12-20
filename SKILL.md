@@ -1,12 +1,18 @@
 ---
 name: citation-snowball
-description: "Turns one or more seed papers into a short, ranked reading map instead of a long list. (A) what the seed compares against in its tables, plus the foundations it and those works all cite (datasets, benchmarks, base models, found by co-citation); (B) influential follow-ups: papers citing the seed with at least 50 citations, fewer if recent, or a popular, well-documented GitHub repo, widened to recent on-topic work on the compared models when few cite the seed; (C) the latest models recent work in the area builds on, found from the citing side even when Semantic Scholar has no reference list for them. Each paper gets code with stars and a README-quality score, one line on why to read it, a 'read these first' list and BibTeX. Use when the user shares a paper they like (arXiv link or ID, DOI, title, OpenReview or Semantic Scholar URL), or several, and wants related work, baselines, datasets or foundations, papers that cite it, follow-up or recent SOTA work, models to watch, a reading list, or code."
+description: "雪田ルマ。日本語学・日本語文献・人文系の先行研究、引用・被引用、論文・書籍・紀要・博士論文を芋づる式に探索する。/ruma or /searchlit snowball. Japanese and multilingual reading maps, including records without DOIs. For ML papers, use the original comparison and citation workflow with its 50 citation gate, recency adjustment and code checks to identify baselines, foundations, follow-ups and new models. Use for DOI, title, arXiv, OpenReview or Semantic Scholar seeds, reading lists and BibTeX."
 metadata:
-  version: "1.4.0"
-  requirements: "Python 3.8+ (standard library only) with internet access to Semantic Scholar, arXiv, Hugging Face, GitHub and OpenAlex. Optional: S2_API_KEY for much faster runs, a gh CLI login or GH_TOKEN for GitHub stars and READMEs."
+  version: "1.5.0"
+  requirements: "Python 3.8+ stdlib for CLI. Ruma works offline. Optional CINII_APPID and OPENALEX_API_KEY for online services. ML workflow needs internet, optional S2_API_KEY and GH_TOKEN."
 ---
 
-# Citation snowball: a reading map from the papers you like
+# Citation Snowball / 雪田ルマ
+
+日本語学、日本語文献、手元のスキャンの書誌追加・本棚検索、人文系の引用探索、`/ruma`、`/searchlit snowball`、司書への依頼には、まず [共通の司書ガイド](references/ruma.md) を読み、その手順を使う。手元の資料、利用可能な検索手段、必要なら `python3 scripts/fbsearch.py ruma --help` を使う。文献の価値を被引用数やソフトウェアの人気で判定しない。この経路で結果を返したらここで終了。
+
+For Japanese bibliography and humanities requests follow [Ruma](references/ruma.md), using the user's language. The ML gates below apply only to the original workflow.
+
+## Original workflow for ML papers
 
 Turn one paper the user likes (the **seed**), or a few, into a short map of what to read and cite next. The seed is
 assumed to be good: what it compares against is worth knowing, what it and those works all cite is the field's

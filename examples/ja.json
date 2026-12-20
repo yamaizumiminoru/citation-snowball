@@ -1,0 +1,63 @@
+[
+  {
+    "id": "niwa12",
+    "seed": true,
+    "title": "連体修飾節構造における相対補充と内容補充の関係",
+    "authors": [
+      "丹羽 哲也"
+    ],
+    "year": 2012,
+    "venue": "日本語文法",
+    "volume": "12",
+    "number": "2",
+    "pages": "78–94",
+    "type": "article",
+    "source": "CiNii Research",
+    "url": "https://cir.nii.ac.jp/crid/1520853834027513984"
+  },
+  {
+    "id": "niwa12",
+    "title": "連体修飾節構造における相対補充と内容補充の関係",
+    "authors": [
+      "丹羽 哲也"
+    ],
+    "year": 2012,
+    "pages": "78–94",
+    "source": "国立国語研究所 日本語研究・日本語教育文献データベース",
+    "url": "https://bibdb.ninjal.ac.jp/bunken/ja/article/100000176995",
+    "note": "DOI を入力せず、著者・原題・年・巻号・頁を照合して同じローカル ID を付与。"
+  },
+  {
+    "id": "lee23",
+    "title": "語用論・構文の観点からの日韓語名詞修飾節の対照研究 : 縮約節を中心に",
+    "authors": [
+      "李 載賢"
+    ],
+    "year": 2023,
+    "venue": "名古屋大学",
+    "type": "phdthesis",
+    "url": "https://nagoya.repo.nii.ac.jp/records/2005598",
+    "references": [
+      "niwa12"
+    ],
+    "source": "名古屋大学学術機関リポジトリ",
+    "note": "公開博士論文 k14350_thesis.pdf の参考文献欄（PDF 182 枚目）に丹羽（2012）。同欄の 72–95 頁は CiNii・国語研の 78–94 頁と異なる。論文の主張に対する立場は未判定。"
+  },
+  {
+    "id": "niwa10",
+    "title": "相対補充連体修飾の構造 : 準体節との対応",
+    "authors": [
+      "丹羽 哲也"
+    ],
+    "year": 2010,
+    "venue": "日本語の研究",
+    "volume": "6",
+    "number": "4",
+    "pages": "95–109",
+    "doi": "10.20666/nihongonokenkyu.6.4_95",
+    "type": "article",
+    "source": "J-STAGE",
+    "url": "https://www.jstage.jst.go.jp/article/nihongonokenkyu/6/4/6_KJ00007224668/_article/-char/ja",
+    "note": "同じ著者で題名に相対補充を含む。今回、起点との引用関係は未確認。"
+  }
+]

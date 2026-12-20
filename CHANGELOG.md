@@ -7,6 +7,16 @@ what counts as major, minor and patch here.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-20
+
+### Added in the Wani seminar fork
+
+- Yukida Ruma 1.0.0, a Japanese bibliography workflow. OpenAlex citation edges, J-STAGE, optional CiNii Research and JaLC DOI fallback, user-supplied offline references, explicit coverage logs and UTF-8 exports.
+- Local scan catalogue with optional Japanese horizontal and vertical OCR, page matching and metadata-only export.
+- Japanese title matching, focus phrases and conservative deduplication. The original ML selection rules remain available.
+
+### Inherited from upstream main (unreleased at the fork point)
+
 ### Added
 
 - **`--focus PHRASES`: say what you are looking for.** "Among these, the ones that use a DiT" →

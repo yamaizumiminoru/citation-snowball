@@ -6,3 +6,10 @@ fbsearch-*/
 # reading maps written into the repo when the skill is run from here
 *-reading-map.md
 *-reading-map.bib
+
+# Local Ruma exports may include private bibliography notes
+ruma-*/
+
+# Optional private shelf (use a folder outside this checkout)
+.ruma-shelf/
+ruma-shelf/
